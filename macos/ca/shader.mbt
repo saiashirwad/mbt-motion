@@ -103,6 +103,12 @@ priv struct ShaderView {
   host : @QuartzCore.CALayer
   metal : @QuartzCore.CAMetalLayer?
   scale : Double
+  /// Last configured live drawable size `(pw, ph)` to avoid resetting the
+  /// `CAMetalLayer` swapchain on every frame.
+  mut drawable_size : (Int32, Int32)
+  /// Last uniform block bytes submitted to the GPU, to skip redundant draws
+  /// when paused or refreshed multiple times at the same timestamp.
+  mut last_bytes : Bytes
   /// The offscreen texture and its pixel size, reused while the size holds.
   mut texture : (@Metal.MTLTexture, Int32, Int32)?
   /// The uniform block last handed to the GPU, as Metal reads it.
@@ -127,6 +133,7 @@ fn ShaderView::new(
     m.set_pixel_format(@Metal.MTLPixelFormat::bgra8_unorm())
     m.set_framebuffer_only(true)
     m.set_allows_next_drawable_timeout(true)
+    m.set_presents_with_transaction(true)
     let layer = m.as_calayer()
     layer.set_opaque(false)
     layer.set_contents_scale(scale)
@@ -134,7 +141,17 @@ fn ShaderView::new(
     host.add_sublayer(layer)
     Some(m)
   }
-  { shader, host, metal, scale, texture: None, sent: [], error: None, }
+  {
+    shader,
+    host,
+    metal,
+    scale,
+    drawable_size: (0, 0),
+    last_bytes: b"",
+    texture: None,
+    sent: [],
+    error: None,
+  }
 }
 
 ///|
@@ -244,24 +261,33 @@ fn ShaderView::draw(self : ShaderView, n : @core.NodeFrame) -> Unit {
   guard pw > 0 && ph > 0 && gpu() is Some(g) else { return }
   match self.metal {
     Some(m) => {
-      m.as_calayer().set_bounds(@CoreFoundation.CGRect::new(0.0, 0.0, w, h))
-      m.as_calayer().set_position(@CoreFoundation.CGPoint::new(0.0, 0.0))
-      m.set_drawable_size(
-        @CoreFoundation.CGSize::new(pw.to_double(), ph.to_double()),
-      )
+      let size_changed = self.drawable_size != (pw, ph)
+      if !size_changed && bytes == self.last_bytes {
+        return
+      }
+      if size_changed {
+        m.as_calayer().set_bounds(@CoreFoundation.CGRect::new(0.0, 0.0, w, h))
+        m.as_calayer().set_position(@CoreFoundation.CGPoint::new(0.0, 0.0))
+        m.set_drawable_size(
+          @CoreFoundation.CGSize::new(pw.to_double(), ph.to_double()),
+        )
+        self.drawable_size = (pw, ph)
+      }
       guard m.next_drawable() is Some(drawable) else { return }
       let format = @Metal.MTLPixelFormat::bgra8_unorm()
       guard self.encode(g, drawable.texture(), format, "bgra", bytes)
         is Some(cb) else {
         return
       }
-      cb.present_drawable(drawable.as_mtldrawable())
       cb.commit()
-      cb.wait_until_completed()
+      cb.wait_until_scheduled()
+      drawable.as_mtldrawable().present()
+      self.last_bytes = bytes
     }
     None =>
       if self.render(g, pw, ph, bytes) is Some(pixels) {
         ignore(self.host.set_contents_rgba8(pw, ph, pixels, premultiplied=true))
+        self.last_bytes = bytes
       }
   }
 }

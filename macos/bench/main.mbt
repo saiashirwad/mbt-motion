@@ -19,9 +19,8 @@
 /// with the main thread free.
 
 ///|
-#borrow(layer)
 extern "C" fn renderer_start(
-  layer : @Objc2Runtime.Object,
+  layer : @Objc2Runtime.Ptr,
   w : Int32,
   h : Int32,
   fps : Double,
@@ -241,13 +240,10 @@ fn main {
     root.set_anchor_point(@CoreFoundation.CGPoint::new(0.0, 0.0))
     root.set_bounds(@CoreFoundation.CGRect::new(0.0, 0.0, w, h))
     root.set_position(@CoreFoundation.CGPoint::new(0.0, 0.0))
+    let raw_root = root.as_object().raw_ptr()
+    defer @Objc2Runtime.keep_alive(root)
     ignore(
-      renderer_start(
-        root.as_object(),
-        w.ceil().to_int(),
-        h.ceil().to_int(),
-        60.0,
-      ),
+      renderer_start(raw_root, w.ceil().to_int(), h.ceil().to_int(), 60.0),
     )
     @QuartzCore.CATransaction::begin()
     @QuartzCore.CATransaction::set_disable_actions(true)

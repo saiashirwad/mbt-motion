@@ -105,11 +105,9 @@ static void fail_with(NSString *why) {
 
 // ---------------------------------------------------------------- renderer
 
-static void *objc2_payload_id(void *p) { return p ? *(void *const *)p : NULL; }
-
-int32_t mbtm_bench_renderer_start(void *layer_obj, int32_t w, int32_t h, double fps) {
+int32_t mbtm_bench_renderer_start(void *layer_raw, int32_t w, int32_t h, double fps) {
   frames_lock = [NSLock new];
-  root = (__bridge CALayer *)objc2_payload_id(layer_obj);
+  root = (__bridge CALayer *)layer_raw;
   device = MTLCreateSystemDefaultDevice();
   if (!device || !root) { fail_with(@"no Metal device or layer"); return -1; }
   queue = [device newCommandQueue];

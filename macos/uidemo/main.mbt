@@ -35,15 +35,19 @@ fn snapshot(args : Array[String], out : String) -> Int32 {
     @CoreFoundation.CGRect::new(0.0, 0.0, 380.0, 330.0),
     style,
   )
-  let surface = @UiAppKit.AppKitSurface::new(window)
-  let motion = @motionview.MotionHost::attach(surface)
-  motion.override_visibility(Some(true))
-  motion.override_reduce_motion(Some(args.contains("--reduce-motion")))
-  let root = @UiNativeReconciler.mount_root(
-    surface.host_ops(),
+  let motion_ref : Ref[@motionview.MotionHost?] = { val: None }
+  let (surface, root) = @UiAppKit.mount_window(
+    window,
     settings_app(),
     (),
+    setup=fn(s) {
+      let m = @motionview.MotionHost::attach(s)
+      m.override_visibility(Some(true))
+      m.override_reduce_motion(Some(args.contains("--reduce-motion")))
+      motion_ref.val = Some(m)
+    },
   )
+  let motion = motion_ref.val.unwrap()
   root.flush()
   root.relayout()
   motion.step(0.0)

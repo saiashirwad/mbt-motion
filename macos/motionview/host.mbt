@@ -15,18 +15,20 @@ priv struct Live {
 /// the 60 Hz tick that advances every visible controller, and reads Reduce
 /// Motion and visibility from AppKit.
 ///
-/// Attach it before mounting (`mount_window` mounts inside, so mount with
-/// `AppKitSurface::new` and `mount_root` instead):
+/// Attach it via `mount_window(..., setup=fn(surface) { ... })`:
 ///
 /// ```
-/// let surface = @UiAppKit.AppKitSurface::new(window)
-/// let motion = @motionview.MotionHost::attach(surface)
-/// let root = @UiNativeReconciler.mount_root(surface.host_ops(), comp, ())
-/// motion.start()
+/// let motion : Ref[@motionview.MotionHost?] = { val: None }
+/// let (surface, root) = @UiAppKit.mount_window(
+///   window,
+///   comp,
+///   (),
+///   setup=fn(s) { motion.val = Some(@motionview.MotionHost::attach(s)) },
+/// )
+/// motion.val.unwrap().start()
 /// ```
 pub struct MotionHost {
   surface : @UiAppKit.AppKitSurface
-  priv ops : @UiNativeReconciler.HostOps[Int32]
   priv views : Map[Int32, Live]
   priv mut timer : @Foundation.NSTimer?
   priv mut last_tick : Double
@@ -37,10 +39,8 @@ pub struct MotionHost {
 ///|
 /// Registers the view with `surface`. Must run before the first mount.
 pub fn MotionHost::attach(surface : @UiAppKit.AppKitSurface) -> MotionHost {
-  let ops = surface.host_ops()
   let host = {
     surface,
-    ops,
     views: Map([]),
     timer: None,
     last_tick: 0.0,
@@ -53,6 +53,8 @@ pub fn MotionHost::attach(surface : @UiAppKit.AppKitSurface) -> MotionHost {
       create=fn() { host.create() },
       set_prop=fn(id, prop) { host.set_prop(id, prop) },
       measure_leaf=fn(id, _w, _h) { host.measure(id) },
+      set_frame=fn(id, _x, _y, w, h) { host.on_frame(id, w, h) },
+      on_event=fn(id, ev) { host.on_event(id, ev) },
       destroy=fn(id) { host.destroy(id) },
     ),
   )
@@ -81,22 +83,45 @@ pub fn MotionHost::override_visibility(
 
 ///|
 fn MotionHost::create(self : MotionHost) -> Int32 {
-  let id = (self.ops.create_node)(Custom(view_name))
-  match self.surface.view_of(id) {
-    Some(view) => {
-      view.set_wants_layer(true)
-      self.views[id] = {
-        view,
-        props: Map([]),
-        dirty: false,
-        ctl: None,
-        stage: None,
-        bounds: (-1.0, -1.0),
-      }
-    }
-    None => abort("motion: ui-native created no view for node \{id}")
+  let (id, view) = self.surface.create_custom_view(name=view_name)
+  view.set_wants_layer(true)
+  self.views[id] = {
+    view,
+    props: Map([]),
+    dirty: false,
+    ctl: None,
+    stage: None,
+    bounds: (-1.0, -1.0),
   }
   id
+}
+
+///|
+fn MotionHost::on_frame(
+  self : MotionHost,
+  id : Int32,
+  w : Double,
+  h : Double,
+) -> Unit {
+  guard self.views.get(id) is Some(live) else { return }
+  if live.bounds != (w, h) {
+    live.bounds = (w, h)
+    live.dirty = true
+  }
+}
+
+///|
+fn MotionHost::on_event(
+  self : MotionHost,
+  id : Int32,
+  ev : @UiNativeReconciler.NativeEvent,
+) -> Unit {
+  guard self.views.get(id) is Some(live) else { return }
+  match ev {
+    PointerDown(_, _, _) | PointerMove(_, _, _) | PointerUp(_, _, _) | Hover(_) =>
+      live.dirty = true
+    _ => ()
+  }
 }
 
 ///|

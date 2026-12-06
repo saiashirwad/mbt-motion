@@ -20,7 +20,7 @@ import {
 ///   naga and writes its shaders_generated.mbt (see DESIGN.md, Shader nodes)
 
 ///|
-let objc2_sha : String = "3fd4e36f32fb817c7a134a130c9ea0dc97969dc7"
+let objc2_sha : String = "2d38312216f425712660b1dc1e6e857a38754201"
 
 ///|
 let objc2_generated_sha : String = "3d87f9cae70a6e270ad80371773f2ca43db6a490"
@@ -31,13 +31,13 @@ let objc2_generated_sha : String = "3d87f9cae70a6e270ad80371773f2ca43db6a490"
 /// and opraying/ui-native with its dependencies for film and MotionView.
 let vendor_repos : Array[(String, String, String)] = [
   ("saiashirwad", "mbt-film", "a3b17e6916e5d299c0a5a39d41f17ffa8ae353e2"),
-  ("opraying", "mbt-ui-native", "f2e171435326da67bd05c9115174267d6dfd8770"),
-  ("opraying", "mbt-ui", "4cb90988a54bf97435f3ad777e0238ca2201699e"),
+  ("opraying", "mbt-ui-native", "83fe4c76c1a698b64ee4238fbccfb6ff6c6aa817"),
+  ("opraying", "mbt-ui", "979493ceef2c901b118319afd85c16faf0befd3b"),
   ("opraying", "mbt-reactive", "3ad250c1b55d257f25c9a27b3ce9a4872e52bdb5"),
   ("opraying", "mbt-reconciler", "8c075f0d0e9e479814d6b9055d6f7273730e7b3d"),
   ("opraying", "mbt-taffy", "d086ef345be9d960618c321b6eda14eb5769e492"),
-  ("opraying", "mbt-tailwind", "25b72569de9c107311c939a9307ee63663ee9b02"),
-  ("opraying", "mbt-fabric", "5fcd9092296ba21350016468c2a6f62ac50c530a"),
+  ("opraying", "mbt-tailwind", "3fad103b11d83d0c1c4c8ba9f3ad3555bdcf2e3f"),
+  ("opraying", "mbt-fabric", "e3a4fcb853fc5ec4cb8c94fa12b5a298ca68ad88"),
   ("opraying", "mbt-js", "20bb779d454e574d76085d6204a8a90ba9970d7f"),
 ]
 

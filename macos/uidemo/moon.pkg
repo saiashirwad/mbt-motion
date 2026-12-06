@@ -7,7 +7,6 @@ import {
   "saiashirwad/motion/macos/motionview",
   "opraying/ui/Ui",
   "opraying/ui-native/UiNative",
-  "opraying/ui-native/UiNativeReconciler",
   "opraying/ui-native/UiAppKit",
   "opraying/objc2/CoreFoundation",
   "opraying/objc2/AppKit",
